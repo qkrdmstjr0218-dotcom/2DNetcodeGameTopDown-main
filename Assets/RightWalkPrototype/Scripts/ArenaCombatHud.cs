@@ -92,6 +92,11 @@ namespace RightWalkPrototype
         {
             if(Event.current.type!=EventType.Repaint||!Active||RelayArenaPrototype.Instance.MenuOpen)return;
             Styles();var p=Local();if(p==null)return;
+            // Ranking, kill notices and the map also create labels from the current skin.
+            using(ArenaUiTheme.Use())DrawHud(p);
+        }
+        void DrawHud(SideScrollNetworkPlayer p)
+        {
             var matrix=GUI.matrix;float scale=UiScale;
             GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));float w=Screen.width/scale,h=Screen.height/scale;
             if(tab)DrawTab(w,h,p);else

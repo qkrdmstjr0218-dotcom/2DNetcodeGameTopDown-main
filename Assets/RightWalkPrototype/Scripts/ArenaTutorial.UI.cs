@@ -14,7 +14,17 @@ namespace RightWalkPrototype
             "Q/E로 G 선택 → 우클릭 유지 → 좌클릭. 예상 궤적으로 엄폐물 너머 표적을 파괴하세요. 가까운 폭발은 자신도 다칩니다. 자해 후 왼쪽 의료패드에서 회복해 보세요."
         };
         static Rect Card=>new Rect(12,12,Mathf.Min(380,Screen.width-270),Active&&Instance.Lesson>=3&&Instance.Lesson<LessonCount?285:190);
-        static Rect Navigation=>new Rect((Screen.width-Mathf.Min(660,Screen.width-24))*.5f,Screen.height-80,Mathf.Min(660,Screen.width-24),68);
+        static Rect Navigation
+        {
+            get
+            {
+                // The practice ammo HUD occupies the lower-right 312 x 111 pixels.
+                bool aboveAmmo=Screen.width<856;
+                float right=Screen.width-(aboveAmmo?12:324);
+                float width=Mathf.Min(660,right-12);
+                return new Rect(Mathf.Min((Screen.width-width)*.5f,right-width),Screen.height-(aboveAmmo?191:80),width,68);
+            }
+        }
         static Rect Status=>new Rect(Screen.width-245,12,233,185);
         public static bool PointerOverUI(Vector2 point)
         {
@@ -37,31 +47,47 @@ namespace RightWalkPrototype
         void OnGUI()
         {
             if(!Active||player==null||!player.IsSpawned||RelayArenaPrototype.Instance==null||RelayArenaPrototype.Instance.MenuOpen)return;
-            GUILayout.BeginArea(Card,GUI.skin.box);
-            GUILayout.Label(Lesson<LessonCount?"튜토리얼 "+(Lesson+1)+" / "+LessonCount+" · "+Titles[Lesson]:"튜토리얼 둘러보기 완료",new GUIStyle(GUI.skin.label){fontSize=18,fontStyle=FontStyle.Bold,wordWrap=true});
-            var wrap=new GUIStyle(GUI.skin.label){wordWrap=true,fontSize=Screen.height<540?13:15};
-            GUILayout.Label(Lesson<LessonCount?Instructions[Lesson]:"직접 달성한 구간: "+CompletedCount+" / "+LessonCount+". 실제 맵의 혼자 연습으로 이어가거나, 이전 구간에 다시 도전할 수 있습니다.",wrap);
-            if(Lesson>=3&&Lesson<LessonCount)GUILayout.Label("실제 경기에서 특수탄은 자동충전되지 않습니다. 보급이나 적 드롭으로 얻으세요. 여기와 대기방에서는 반복 연습을 위해 보충됩니다.",wrap);
-            if(Lesson<LessonCount)GUILayout.Label(ProgressText(),wrap);
-            if(Time.unscaledTime<noticeUntil)GUILayout.Label(notice,wrap);
+            using(ArenaUiTheme.Use())DrawLesson();
+        }
+        void DrawLesson()
+        {
+            var panel=new GUIStyle(GUI.skin.box){padding=new RectOffset(8,8,4,4)};
+            var detail=new GUIStyle(GUI.skin.label){fontSize=13,padding=new RectOffset(2,2,0,0),wordWrap=false};
+            var card=Card;
+            GUI.Box(card,GUIContent.none,panel);
+            float y=card.y+6;
+            // Measure and draw with the same embedded font, even after the IMGUI skin changes.
+            var wrap=new GUIStyle(GUI.skin.label){font=GUI.skin.font,wordWrap=true,fontSize=Screen.height<540?13:15,padding=new RectOffset()};
+            void Paragraph(string line,GUIStyle style)
+            {
+                var content=new GUIContent(line);
+                float width=card.width-20;
+                float height=Mathf.Ceil(style.CalcHeight(content,width))+2;
+                GUI.Label(new Rect(card.x+10,y,width,height),content,style);
+                y+=height+5;
+            }
+            Paragraph(Lesson<LessonCount?"튜토리얼 "+(Lesson+1)+" / "+LessonCount+" · "+Titles[Lesson]:"튜토리얼 둘러보기 완료",new GUIStyle(wrap){fontSize=18,fontStyle=FontStyle.Bold});
+            Paragraph(Lesson<LessonCount?Instructions[Lesson]:"직접 달성한 구간: "+CompletedCount+" / "+LessonCount+". 실제 맵의 혼자 연습으로 이어가거나, 이전 구간에 다시 도전할 수 있습니다.",wrap);
+            if(Lesson>=3&&Lesson<LessonCount)Paragraph("실제 경기에서 특수탄은 자동충전되지 않습니다. 보급이나 적 드롭으로 얻으세요. 여기와 대기방에서는 반복 연습을 위해 보충됩니다.",wrap);
+            if(Lesson<LessonCount)Paragraph(ProgressText(),wrap);
+            if(Time.unscaledTime<noticeUntil)Paragraph(notice,wrap);
+            GUILayout.BeginArea(Status,panel);
+            GUILayout.Label("오프라인 연습 · 달성 "+CompletedCount+" / "+LessonCount,detail);
+            GUILayout.Label("HP "+player.Health+" / "+player.MaxHealth,detail);
+            GUILayout.Label("스태미나 "+player.Stamina.ToString("0")+" / "+player.MaximumStamina.ToString("0"),detail);
+            GUILayout.Label("현재: "+player.ActiveAmmoName,detail);
+            GUILayout.Label("일반탄 "+player.NormalRounds+" / "+player.NormalCapacity+"    S "+player.InstantShotgunRounds+" / "+SideScrollNetworkPlayer.ShotgunCapacity,detail);
+            GUILayout.Label("R "+player.RifleRounds+" / "+SideScrollNetworkPlayer.RifleCapacity+"    G "+player.GrenadeRounds+" / "+SideScrollNetworkPlayer.GrenadeCapacity,detail);
+            GUILayout.Label("선택: "+player.SelectedAmmoName+" "+player.SelectedAmmoRounds,detail);
             GUILayout.EndArea();
-            GUILayout.BeginArea(Status,GUI.skin.box);
-            GUILayout.Label("오프라인 연습 · 달성 "+CompletedCount+" / "+LessonCount);
-            GUILayout.Label("HP "+player.Health+" / "+player.MaxHealth);
-            GUILayout.Label("스태미나 "+player.Stamina.ToString("0")+" / "+player.MaximumStamina.ToString("0"));
-            GUILayout.Label("현재: "+player.ActiveAmmoName);
-            GUILayout.Label("일반탄 "+player.NormalRounds+" / "+player.NormalCapacity+"    S "+player.InstantShotgunRounds+" / "+SideScrollNetworkPlayer.ShotgunCapacity);
-            GUILayout.Label("R "+player.RifleRounds+" / "+SideScrollNetworkPlayer.RifleCapacity+"    G "+player.GrenadeRounds+" / "+SideScrollNetworkPlayer.GrenadeCapacity);
-            GUILayout.Label("선택: "+player.SelectedAmmoName+" "+player.SelectedAmmoRounds);
-            GUILayout.EndArea();
-            GUILayout.BeginArea(Navigation,GUI.skin.box);GUILayout.BeginHorizontal();
-            var enabled=GUI.enabled;GUI.enabled=Lesson>0;if(ArenaUiTheme.Button("이전",GUILayout.Height(30)))pendingLesson=Lesson-1;GUI.enabled=enabled;
-            if(ArenaUiTheme.Button("구간 재시도",GUILayout.Height(30)))pendingLesson=Lesson;
-            GUI.enabled=LessonComplete&&Lesson<LessonCount;if(ArenaUiTheme.Button("다음 구간",GUILayout.Height(30)))pendingLesson=Lesson+1;GUI.enabled=enabled;
-            if(Lesson<LessonCount&&ArenaUiTheme.Button("건너뛰기",GUILayout.Height(30)))pendingLesson=Lesson+1;
-            if(Lesson==LessonCount&&ArenaUiTheme.Button("실제 맵 혼자 연습",GUILayout.Height(30)))pendingExit=2;
-            if(ArenaUiTheme.Button("로비로",GUILayout.Height(30)))pendingExit=1;
-            GUILayout.EndHorizontal();GUILayout.Label("ESC: 메뉴 · 낙하 시 현재 구간으로 복귀 · 연습 중 체력은 최소 1 유지");GUILayout.EndArea();
+            GUILayout.BeginArea(Navigation,panel);GUILayout.BeginHorizontal();
+            var enabled=GUI.enabled;GUI.enabled=Lesson>0;if(ArenaUiTheme.CompactButton("이전",GUILayout.Height(30)))pendingLesson=Lesson-1;GUI.enabled=enabled;
+            if(ArenaUiTheme.CompactButton("구간 재시도",GUILayout.Height(30)))pendingLesson=Lesson;
+            GUI.enabled=LessonComplete&&Lesson<LessonCount;if(ArenaUiTheme.CompactButton("다음 구간",GUILayout.Height(30)))pendingLesson=Lesson+1;GUI.enabled=enabled;
+            if(Lesson<LessonCount&&ArenaUiTheme.CompactButton("건너뛰기",GUILayout.Height(30)))pendingLesson=Lesson+1;
+            if(Lesson==LessonCount&&ArenaUiTheme.CompactButton("실제 맵 혼자 연습",GUILayout.Height(30)))pendingExit=2;
+            if(ArenaUiTheme.CompactButton("로비로",GUILayout.Height(30)))pendingExit=1;
+            GUILayout.EndHorizontal();GUILayout.Label("ESC: 메뉴 · 낙하 시 현재 구간으로 복귀 · 연습 중 체력은 최소 1 유지",detail);GUILayout.EndArea();
         }
     }
 }
