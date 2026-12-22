@@ -25,7 +25,10 @@ namespace RightWalkPrototype
             float width=Mathf.Min(820,Screen.width-32),height=Mathf.Min(650,Screen.height-32);
             GUILayout.BeginArea(new Rect((Screen.width-width)*.5f,(Screen.height-height)*.5f,width,height),GUI.skin.box);
             var arena=RelayArenaPrototype.Instance;
-            GUILayout.BeginHorizontal();GUILayout.Label("RELAY / ARENA",ArenaUiTheme.Title);GUILayout.FlexibleSpace();
+            var lobbyTitle = ArenaUiTheme.Title;
+            lobbyTitle.wordWrap = false;
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(Application.productName, lobbyTitle, GUILayout.ExpandWidth(true));
             if(ArenaUiTheme.Button("설정",GUILayout.Width(80),GUILayout.Height(34)))arena.SetMenuOpen(true);
             if(!BrowserPlayer&&ArenaUiTheme.Button("게임 종료",GUILayout.Width(105),GUILayout.Height(34)))arena.RequestQuit();
             GUILayout.EndHorizontal();
